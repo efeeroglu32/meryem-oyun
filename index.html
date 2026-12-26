@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Meryem & Efe: Kayıp Aşkın Peşinde</title>
+<style>
+:root{--pink:#f28bb5;--deep:#241b36;--cream:#fff1dc;--green:#6fbd83}
+*{box-sizing:border-box}
+body{margin:0;background:#171629;color:#fff;font-family:system-ui,Arial,sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh;touch-action:pan-y}
+header{width:min(100%,1000px);padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+header strong{color:#ffd0e2;letter-spacing:.3px}
+header small{color:#c9bfd8}
+#wrap{width:min(100%,1000px);position:relative;padding:0 8px}
+canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#8ed8e9;border:3px solid #f5a6c5;border-radius:12px;image-rendering:pixelated;box-shadow:0 12px 35px #0008}
+#hud{position:absolute;top:13px;left:22px;right:22px;display:flex;justify-content:space-between;gap:8px;pointer-events:none;text-shadow:2px 2px #34243d;font-weight:800;font-size:clamp(11px,2vw,15px)}
+#hud span{background:#21182b99;padding:5px 9px;border-radius:7px}
+#overlay{position:absolute;inset:3px 11px 3px;background:#100d1bd9;display:flex;align-items:center;justify-content:center;padding:14px;border-radius:9px}
+.panel{width:min(94%,560px);max-height:95%;overflow:auto;background:linear-gradient(145deg,#fff3e8,#ffe0ed);color:#4b3049;border:4px solid #f18db5;border-radius:16px;padding:clamp(14px,3vw,25px);box-shadow:0 8px 0 #9c4f78;text-align:center}
+.panel h1{margin:4px 0 10px;color:#bd477c;font-size:clamp(22px,4vw,34px)}
+.panel h2{color:#a64274}
+.panel p{line-height:1.5;margin:9px 0}
+.panel button,.action{border:0;border-radius:10px;background:#d9508d;color:white;font-weight:800;padding:11px 16px;font-size:15px;cursor:pointer;margin:4px}
+.panel button:active,.action:active{transform:scale(.97)}
+button.secondary{background:#685778}
+#controls{width:min(100%,720px);display:flex;justify-content:space-between;align-items:center;padding:10px 18px 4px;gap:12px;user-select:none}
+.group{display:flex;gap:10px}
+.ctrl{width:64px;height:57px;border:2px solid #ffc3dc;border-radius:14px;background:#d95d91;color:white;font-size:23px;font-weight:900;touch-action:none}
+.ctrl.magic{background:#648d79}.ctrl.jump{background:#7865a7}
+#below{width:min(100%,960px);padding:5px 14px 16px;color:#c9bfd8;font-size:12px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#below button{background:#352b49;color:#fff;border:1px solid #655574;border-radius:8px;padding:6px 10px}
+@media(max-width:560px){header{padding:7px 12px}#controls{padding:8px 10px}.ctrl{width:58px;height:53px}.panel{padding:13px}.panel p{font-size:14px}}
+</style>
+</head>
+<body>
+<header><strong>🌿 MERYEM & EFE: KAYIP AŞKIN PEŞİNDE</strong><small>Birlikte her yerde ❤️</small></header>
+<div id="wrap">
+<canvas id="game" width="960" height="540" aria-label="Meryem ve Efe platform oyunu"></canvas>
+<div id="hud">
+ <span id="area">BODRUM · 1/3</span><span>❤️ <b id="hp">5</b>　🌸 <b id="petal">0</b>　🪙 <b id="coins">0</b></span>
+ <span id="quest">İpucu: E ile konuş</span>
+</div>
+<div id="overlay">
+ <div class="panel" id="panel">
+  <div style="font-size:48px">🌿💌</div>
+  <h1>Meryem & Efe</h1>
+  <h2>Kayıp Aşkın Peşinde</h2>
+  <p>Efe, kendi kontrolünü kaybetmek istemeyen kötü kalpli babaannesi tarafından İstanbul'daki bir kaleye hapsedildi. Meryem, onu kurtarmak için Bodrum'dan başlayan üç şehirlik bir maceraya çıkıyor.</p>
+  <p><b>Yol boyunca:</b> zıpla, hareketli platformları aş, bloklardan ödül çıkar, doğa büyüsü kullan ve üç şehrin koruyucularını yen. Kasabalılar sana yalnızca yol gösterecek.</p>
+  <p><b>Kontroller:</b> ← → veya A/D hareket · Space/W/↑ zıpla · X büyü · E konuş</p>
+  <button onclick="startGame()">MACERAYA BAŞLA ❤️</button>
+  <button class="secondary" onclick="continueGame()">KAYITLI OYUNA DEVAM</button>
+  <p style="font-size:11px">Oyun ilerlemen bu tarayıcıda otomatik kaydedilir.</p>
+ </div>
+</div>
+</div>
+<div id="controls">
+ <div class="group"><button class="ctrl" id="left">◀</button><button class="ctrl" id="right">▶</button></div>
+ <div class="group"><button class="ctrl magic" id="magic">✿</button><button class="ctrl jump" id="jump">⬆</button><button class="ctrl" id="talk">E</button></div>
+</div>
+<div id="below"><span>A/D veya ←/→ · Zıpla: Space · Büyü: X · Bilgi al: E · Bloklara alttan vur</span><span><button onclick="showHelp()">Nasıl oynanır?</button> <button onclick="saveGame()">Kaydet</button></span></div>
+<script>
+(() => {
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const W=960,H=540,GRAV=.58;
+let state='menu',level=0,camera=0,score=0,petals=0,coins=0,dialogue=null,dialogIndex=0,nearNpc=null,toast='',toastTimer=0;
+let panelReturnState='menu',bossHealth={};
+let hostileProjectiles=[];
+const initialPanelHTML=document.getElementById('panel').innerHTML;
+let keys={left:false,right:false,jump:false,magic:false,talk:false},jumpLock=false,last=0,frame=0,projectiles=[],particles=[],collected={},defeated={},questFlags={};
+const areas=[
+ {name:'BODRUM',sky1:'#71cce0',sky2:'#ffe0c5',ground:'#6eb77c',length:3300,story:'Bodrum’un begonvilli sokaklarında ilerle. Taş blokları aş, gizli ödülleri topla ve ilk koruyucuyu bul.',npc:'Balıkçı Ali',npcText:['Meryem, Efe’yi İstanbul’daki kaleye götürdüler. Yolun Antalya’dan geçiyor.','İlerideki altın renkli bloklara alttan zıpla; içlerinde işine yarayacak doğa yaprakları olabilir.'],boss:'Korsan Gölgesi',bossHp:5},
+ {name:'ANTALYA',sky1:'#f5a76e',sky2:'#ffd9a5',ground:'#6d9d68',length:3600,story:'Kaleiçi’nden dağ yoluna ilerle. Hareketli taş platformlar ve sıçrama yayları seni bekliyor.',npc:'Yaşlı Bahçıvan',npcText:['Bu toprakların kökleri çok derine uzanır. Taş Muhafız geçidi koruyor.','Hareketli platformların ritmini izle; yaylı mantarlara basarsan daha yükseğe sıçrarsın.'],boss:'Taş Muhafız',bossHp:7},
+ {name:'İSTANBUL',sky1:'#45466e',sky2:'#bd7793',ground:'#686078',length:3900,story:'Boğaz’ın sisini aş ve karanlık kaleye ulaş. Efe içeride, babaannesinin büyüsü altında.',npc:'Saray Kâtibi',npcText:['Babaannenin kalesi şu tepenin ardında. Önce onun karanlık koruyucusunu geçmelisin.','Kötü Babaanne uzaktan büyü yollar; saldırı hazırlığını görünce zıpla. Yere yayılan dalgaların üzerinden de atlayabilirsin.'],boss:'Kötü Babaanne',bossHp:10}
+];
+let player={x:70,y:390,w:30,h:43,vx:0,vy:0,hp:5,maxHp:5,face:1,ground:false,inv:0,spell:0};
+let platforms=[],enemies=[],items=[],npcs=[],goalX=0,boss=null;
+const rand=(a,b)=>Math.floor(Math.random()*(b-a+1));
+function makeLevel(){
+ const a=areas[level];camera=0;projectiles=[];hostileProjectiles=[];particles=[];boss=null;jumpLock=false;
+ player.x=65;player.y=390;player.vx=player.vy=0;player.ground=false;player.standingOn=null;player.inv=35;player.spell=0;
+ // A safe continuous floor plus floating ledges, Mario-style blocks and moving platforms.
+ platforms=[{id:'ground',x:0,y:475,w:a.length+220,h:80,kind:'ground',prevX:0,prevY:475}];
+ let ledgeIndex=0;
+ for(let x=260;x<a.length-180;x+=360){
+  let y=rand(350,410),w=rand(115,175);
+  platforms.push({id:'ledge'+ledgeIndex++,x,y,w,h:18,kind:'ledge',prevX:x,prevY:y});
+ }
+ // Gold question blocks and breakable bricks are placed within a normal jump range.
+ const blockSpots=[520,560,600,1210,1250,1290,2020,2060,2100,2790,2830];
+ blockSpots.forEach((x,i)=>{
+  if(x>a.length-700)return;
+  const kind=i%3===1?'brick':'question';
+  platforms.push({id:'block'+i,x,y:325-(i%2)*8,w:36,h:34,kind,hit:false,broken:false,reward:i%3===0?'petal':'coin',prevX:x,prevY:325-(i%2)*8});
+ });
+ // Moving stone platforms travel side-to-side; players are carried while standing on them.
+ [880,1740,2540].forEach((x,i)=>{
+  if(x>a.length-650)return;
+  const y=315-(i%2)*28;
+  platforms.push({id:'moving'+i,x,y,baseX:x,baseY:y,w:112,h:16,kind:'moving',moving:true,range:78+i*12,period:54+i*7,phase:i*1.7,prevX:x,prevY:y,dx:0,dy:0});
+ });
+ // Spring pads are floor triggers rather than solid ledges.
+ [1450,2360].forEach((x,i)=>{if(x<a.length-500)platforms.push({id:'spring'+i,x,y:456,w:48,h:19,kind:'spring',prevX:x,prevY:456});});
+ enemies=[];items=[];npcs=[];
+ let enemyIndex=0;
+ for(let x=390;x<a.length-520;x+=480){
+  const id=level+':enemy:'+enemyIndex;
+  enemies.push({id,x,y:441,w:32,h:34,hp:1,dir:enemyIndex%2?1:-1,base:x,dead:!!defeated[id]});
+  enemyIndex++;
+ }
+ const n=a.length*.32;
+ npcs.push({x:n,y:430,w:28,h:45,name:a.npc,lines:a.npcText});
+ for(let i=0;i<9;i++){
+  const id=level+':item:'+i;
+  const x=220+i*(a.length-500)/9;
+  items.push({id,x,y:420,type:i<5?'petal':'coin',taken:!!collected[id]});
+ }
+ goalX=a.length-190;
+ // Restore an unfinished boss after retrying or loading a save.
+ if(questFlags['boss'+level]&&!questFlags['bossDefeated'+level]){
+  boss={x:a.length-360,y:350,hp:Math.max(1,bossHealth[level]||a.bossHp),max:a.bossHp,attackTimer:45,windup:0,attackCount:0,touchTimer:0};
+ }
+ updateHud();
+}
+function updateHud(){
+ document.getElementById('area').textContent=areas[level].name+' · '+(level+1)+'/3';
+ document.getElementById('hp').textContent=player.hp;
+ document.getElementById('petal').textContent=petals;
+ document.getElementById('coins').textContent=coins;
+ document.getElementById('quest').textContent=boss?('Boss: '+areas[level].boss):'İpucu: E ile konuş';
+}
+function startGame(){
+ level=0;score=0;petals=0;coins=0;player.hp=5;collected={};defeated={};questFlags={};bossHealth={};
+ makeLevel();hideOverlay();state='play';showToast(areas[0].story);
+}
+function continueGame(){
+ try{
+  const s=JSON.parse(localStorage.getItem('meryemEfeSave'));
+  if(!s||!Number.isInteger(s.level)||s.level<0||s.level>=areas.length)throw new Error('Geçersiz kayıt');
+  level=s.level;score=Number(s.score)||0;petals=Math.max(0,Number(s.petals)||0);coins=Math.max(0,Number(s.coins)||0);
+  player.hp=Math.max(1,Math.min(player.maxHp,Number(s.hp)||5));
+  collected=s.collected&&typeof s.collected==='object'?s.collected:{};
+  defeated=s.defeated&&typeof s.defeated==='object'?s.defeated:{};
+  questFlags=s.questFlags&&typeof s.questFlags==='object'?s.questFlags:{};
+  bossHealth=s.bossHealth&&typeof s.bossHealth==='object'?s.bossHealth:{};
+  makeLevel();
+  player.x=Math.max(0,Math.min(areas[level].length-player.w,Number(s.x)||65));
+  player.y=432;player.vy=0;player.inv=60;
+  if(boss&&s.bossHp!==null&&s.bossHp!==undefined&&Number.isFinite(Number(s.bossHp)))boss.hp=Math.max(1,Math.min(boss.max,Number(s.bossHp)));
+  if(boss)bossHealth[level]=boss.hp;
+  camera=Math.max(0,Math.min(areas[level].length-W,player.x-330));
+  hideOverlay();state='play';showToast('Kaldığın yerden devam ediyorsun. ❤️');
+ }catch(e){showToast('Kayıt bulunamadı veya okunamadı.');}
+}
+window.startGame=startGame; window.continueGame=continueGame;
+function saveGame(silent=false){
+ if(state==='menu')return;
+ try{
+  localStorage.setItem('meryemEfeSave',JSON.stringify({version:3,level,score,petals,coins,hp:player.hp,x:player.x,collected,defeated,questFlags,bossHealth,bossHp:boss?boss.hp:null}));
+  if(!silent)showToast('Oyun kaydedildi ❤️');
+ }catch(e){if(!silent)showToast('Kayıt yapılamadı; tarayıcı depolaması kapalı olabilir.');}
+}
+function hideOverlay(){document.getElementById('overlay').style.display='none';}
+function showPanel(title,body,buttons){panelReturnState=state;state='panel';const p=document.getElementById('panel');p.innerHTML='<h1>'+title+'</h1>'+body+buttons;document.getElementById('overlay').style.display='flex';}
+function showHelp(){showPanel('Nasıl oynanır?',`<p><b>Hareket:</b> A/D veya yön tuşları. <b>Zıplama:</b> Space, W veya ↑.</p><p><b>Doğa büyüsü:</b> X tuşu. Enerji için pembe yaprak topla. <b>Konuşma:</b> E tuşu veya ekrandaki E; NPC'ler yalnızca ipucu verir.</p><p>Düşmanların ve boss'ların üzerine zıplayarak ya da büyü göndererek onları yen. Altın bloklara alttan vur, tuğlaları kır, hareketli platformlara bin ve yaylı mantarlardan sıçra. Kalpler canını, paralar puanını temsil eder.</p><p>İlerleme otomatik olarak bu tarayıcıya kaydedilir.</p>`,`<button onclick="closePanel()">TAMAM</button>`);}
+window.showHelp=showHelp;window.saveGame=saveGame;
+function closePanel(){const overlay=document.getElementById('overlay');if(panelReturnState==='menu'){document.getElementById('panel').innerHTML=initialPanelHTML;overlay.style.display='flex';state='menu';}else{overlay.style.display='none';state=panelReturnState==='panel'?'play':panelReturnState;}}
+window.closePanel=closePanel;
+function showToast(t){toast=t;toastTimer=190;}
+function talk(){
+ if(state!=='play')return;
+ if(nearNpc){
+  const n=nearNpc;
+  showPanel(n.name,`<p>${n.lines[0]}</p><p>${n.lines[1]}</p><p><b>İyi yolculuklar Meryem. ❤️</b></p>`,`<button onclick="closePanel()">ANLADIM</button>`);
+ }else showToast('Yakında konuşabileceğin biri yok.');
+}
+function cast(){
+ if(state!=='play'||player.spell>0)return;
+ if(petals<=0){showToast('Büyü için doğa yaprağı bulmalısın!');return;}
+ petals--;player.spell=28;projectiles.push({x:player.x+player.w/2,y:player.y+18,vx:player.face*8,life:90});updateHud();
+}
+function jump(){if(state==='play'&&player.ground&&!jumpLock){player.vy=-12.5;player.ground=false;player.standingOn=null;jumpLock=true;}}
+function hurt(){if(state!=='play'||player.inv>0)return;player.hp--;player.inv=85;player.vy=-5;updateHud();if(player.hp<=0){showPanel('Bir kez daha dene ❤️','<p>Doğa Meryem’in yanında. Bu yolculuk henüz bitmedi.</p>','<button onclick="retry()">TEKRAR DENE</button>');}}
+function damageBoss(amount){
+ if(!boss)return;
+ boss.hp-=amount;bossHealth[level]=Math.max(0,boss.hp);
+ if(boss.hp<=0){boss=null;hostileProjectiles=[];bossHealth[level]=0;questFlags['bossDefeated'+level]=true;showToast('Koruyucu yenildi! Çıkış açıldı.');}
+ saveGame(true);updateHud();
+}
+window.retry=()=>{player.hp=5;makeLevel();hideOverlay();state='play';showToast('Yolculuğa yeniden başladın. Topladıkların korunuyor.');};
+function nextLevel(){if(level<2){level++;makeLevel();state='play';showToast(areas[level].story);saveGame(true);}else reunion();}
+function reunion(){state='ending';showPanel('SONUNDA KAVUŞTULAR! ❤️',`<p>Meryem, son büyüsünü kullanarak kalenin kapılarını açtı. Karanlık dağıldı ve Efe ortaya çıktı.</p><div style="font-size:42px">🌿 🧔🏻‍♂️ 👓 💗</div><p>Turuncu saçları, gür turuncu oduncu sakalı ve gözlükleriyle Efe, Meryem’e sarıldı.</p><p><b>Efe:</b> “Bütün yollarım sana çıktı.”</p><p><b>Meryem:</b> “Artık hiçbir yere tek başına gitmek yok.”</p><p>Birlikte küçük bir ev kurdular. Şimdi evlerini hazırlama zamanı!</p>`,`<button onclick="decorate()">EVİMİZİ KURALIM 🏡</button>`);}
+window.decorate=()=>showPanel('İlk yuvanız 🏡',`<p>Birlikte kurduğunuz evin bahçesine çiçekler ektiniz, duvarlara anılarınızı astınız. Efe mobilyaları yerleştirdi, Meryem her köşeye doğanın sıcaklığını kattı.</p><p>Sevgiyle dekore edilen bu ev artık ikinizin yuvası.</p><div style="font-size:36px">🪴 🛋️ 🌷 🖼️</div>`,`<button onclick="wedding()">DÜĞÜN GÜNÜ 💍</button>`); 
+window.wedding=()=>showPanel('Sonsuza kadar birlikte 💍',`<p>Bodrum’dan İstanbul’a uzanan macera, sevdiklerinizin arasında yapılan güzel bir düğünle son buldu.</p><div style="font-size:48px">👰🏻‍♀️ 🤵🏻‍♂️ 💐</div><h2>Meryem & Efe</h2><p>Birlikte her yerde. İyi ki varsınız. ❤️</p>`,`<button onclick="location.reload()">YENİDEN OYNA</button>`);
+
+function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h);}
+function text(t,x,y,size=16,color='#fff'){ctx.font='bold '+size+'px system-ui';ctx.fillStyle=color;ctx.fillText(t,x,y);}
+function drawBackground(){
+ const a=areas[level],g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,a.sky1);g.addColorStop(1,a.sky2);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ // distant skyline and hills
+ for(let i=0;i<9;i++){let x=((i*180-camera*.25)%(W+220))-100;rect(x,300,110,180,level===2?'#383957':'#9aa8a0');rect(x+15,270,75,30,level===2?'#383957':'#9aa8a0');}
+ if(level===0){for(let i=0;i<7;i++){let x=i*190-camera*.55;rect(x,340,110,135,'#f2b27f');rect(x+8,325,94,18,'#fff0d5');rect(x+25,375,22,45,'#75546a');}}
+ if(level===1){for(let i=0;i<6;i++){let x=i*210-camera*.5;rect(x+20,315,14,160,'#6c665f');rect(x,300,55,35,'#d8b58b');rect(x+10,285,35,15,'#d8b58b');}}
+ if(level===2){for(let i=0;i<8;i++){let x=i*145-camera*.4;rect(x,310,75,165,'#3b3c5b');rect(x+10,285,55,25,'#3b3c5b');rect(x+23,340,10,25,'#e4b77a');}rect(760-camera*.25,170,150,305,'#34304b');rect(780-camera*.25,145,110,25,'#34304b');}
+ // sun/moon
+ ctx.fillStyle=level===2?'#fff1d0':'#fff4c3';ctx.beginPath();ctx.arc(820,95,level===2?28:38,0,Math.PI*2);ctx.fill();
+}
+function drawWorld(){
+ drawBackground();
+ platforms.forEach(p=>{
+  if(p.kind==='spring'){
+   const x=p.x-camera;if(x+p.w<0||x>W)return;
+   rect(x+5,p.y+8,p.w-10,10,'#5d9d65');rect(x+10,p.y+2,p.w-20,7,'#d9ed8a');
+   for(let k=13;k<p.w-10;k+=10)rect(x+k,p.y+10,4,5,'#e9d6a2');
+   return;
+  }
+  if(p.broken)return;
+  let x=p.x-camera;if(x+p.w<0||x>W)return;
+  if(p.kind==='question'){
+   rect(x,p.y,p.w,p.h,p.hit?'#9a7654':'#e9a83e');rect(x+3,p.y+3,p.w-6,p.h-6,p.hit?'#76583f':'#ffd66b');
+   text(p.hit?'·':'?',x+12,p.y+25,24,p.hit?'#c5a17c':'#fff6cc');
+  }else if(p.kind==='brick'){
+   rect(x,p.y,p.w,p.h,'#ad6848');rect(x+2,p.y+2,p.w-4,p.h-4,'#d48a5d');
+   rect(x+17,p.y,3,p.h,'#8b503e');rect(x,p.y+15,p.w,3,'#8b503e');
+  }else if(p.kind==='moving'){
+   rect(x-8,p.y-7,p.w+16,4,'#6e6670');rect(x,p.y,p.w,p.h,'#817b8d');rect(x,p.y,p.w,5,'#e1c5a0');
+   for(let k=12;k<p.w;k+=24)rect(x+k,p.y+7,12,5,'#5c596c');
+  }else{
+   rect(x,p.y,p.w,p.h,areas[level].ground);rect(x,p.y,p.w,7,'#b5df91');
+   for(let k=8;k<p.w;k+=28)rect(x+k,p.y+Math.min(18,p.h-4),10,4,'#477a60');
+  }
+ });
+ items.forEach((it,i)=>{if(it.taken)return;let x=it.x-camera,y=it.y+Math.sin(frame/12+i)*5;if(x<-20||x>W+20)return;if(it.type==='petal'){text('🌸',x,y,22);}else{text('🪙',x,y,20);}});
+ enemies.forEach(e=>{if(e.dead)return;let x=e.x-camera;rect(x,e.y+8,30,24,level===2?'#49415f':'#76506c');rect(x+5,e.y,20,15,'#a36e86');rect(x+8,e.y+13,4,4,'#fff');rect(x+20,e.y+13,4,4,'#fff');rect(x+10,e.y+23,4,8,'#342b43');rect(x+22,e.y+23,4,8,'#342b43');});
+ npcs.forEach(n=>drawNpc(n));
+ if(boss){drawBoss();}
+ projectiles.forEach(p=>{text('✦',p.x-camera,p.y,23,'#b9ffad');});
+ hostileProjectiles.forEach(p=>{
+  const x=p.x-camera;
+  if(p.kind==='wave'){rect(x,p.y,p.w,p.h,'#f08b59');rect(x+7,p.y-4,p.w-14,4,'#ffd27c');}
+  else {ctx.fillStyle='#ff704f';ctx.beginPath();ctx.arc(x,p.y,10,0,Math.PI*2);ctx.fill();ctx.fillStyle='#ffe5a1';ctx.beginPath();ctx.arc(x-3,p.y-3,4,0,Math.PI*2);ctx.fill();}
+ });
+ particles.forEach(p=>rect(p.x-camera,p.y,5,5,p.c));
+ drawPlayer();
+ // level exit gate
+ let gx=goalX-camera;rect(gx,365,55,110,level===2?'#342640':'#9b6685');rect(gx+9,377,37,98,'#f7c6df');text(level===2?'🏰':'➜',gx+10,355,25);
+ if(level===2){rect(750-camera,310,120,165,'#30243d');text('KALE',770-camera,300,18);}
+}
+function drawNpc(n){let x=n.x-camera;rect(x+5,n.y+12,20,30,'#b57b54');rect(x+4,n.y,22,18,'#f1c7a3');rect(x+2,n.y-4,25,8,'#59483f');rect(x+8,n.y+19,4,4,'#30243d');rect(x+18,n.y+19,4,4,'#30243d');text('i',x+10,n.y-13,17,'#e9f5a2');}
+function drawBoss(){
+ let x=boss.x-camera,c=level===2?'#51405c':level===1?'#7c827c':'#7c4b63';
+ if(boss.windup>0){ctx.fillStyle='#ffb34d55';ctx.beginPath();ctx.arc(x+38,boss.y+48,58+Math.sin(frame/3)*5,0,Math.PI*2);ctx.fill();}
+ rect(x,boss.y+22,76,78,c);rect(x+9,boss.y,58,38,c);
+ rect(x+19,boss.y+14,8,7,'#ffdf80');rect(x+48,boss.y+14,8,7,'#ffdf80');
+ rect(x+22,boss.y+65,12,34,'#3a3047');rect(x+48,boss.y+65,12,34,'#3a3047');
+ text(level===2?'🧙':'',x+12,boss.y-9,25);rect(x,boss.y-19,76,7,'#382638');rect(x,boss.y-19,76*(boss.hp/boss.max),7,'#ef668f');
+ if(boss.windup>0)text('SALDIRI!',x-5,boss.y-34,13,'#fff2a3');
+}
+function drawPlayer(){
+ let x=player.x-camera,y=player.y;
+ if(player.inv>0&&Math.floor(frame/5)%2===0)return;
+ // hair and face
+ rect(x+5,y,20,10,'#3f2638');rect(x+2,y+8,26,8,'#3f2638');rect(x+6,y+8,18,19,'#f0c3a4');
+ rect(x+9,y+16,3,3,'#34253b');rect(x+20,y+16,3,3,'#34253b');
+ // long dark hair
+ rect(x+1,y+8,6,34,'#38233c');rect(x+24,y+8,7,35,'#38233c');rect(x+2,y+34,6,10,'#38233c');
+ // green hood/cape + leather tunic
+ rect(x+5,y+27,20,15,'#397a59');rect(x+1,y+28,7,17,'#315b4c');rect(x+24,y+28,7,17,'#315b4c');rect(x+8,y+41,6,4,'#4b3c4d');rect(x+19,y+41,6,4,'#4b3c4d');
+ // leaf clasp
+ rect(x+14,y+30,5,5,'#b5e18d');
+}
+function update(){
+ if(state!=='play')return;
+ frame++;
+ // Animate moving platforms first, then carry a player standing on one.
+ platforms.forEach(p=>{
+  if(!p.moving)return;
+  p.prevX=p.x;p.prevY=p.y;
+  p.x=p.baseX+Math.sin(frame/p.period+p.phase)*p.range;
+  p.y=p.baseY+Math.sin(frame/(p.period*1.35)+p.phase)*10;
+  p.dx=p.x-p.prevX;p.dy=p.y-p.prevY;
+ });
+ if(player.ground&&player.standingOn){
+  const ride=platforms.find(p=>p.id===player.standingOn&&p.moving);
+  if(ride){player.x+=ride.dx;player.y+=ride.dy;}
+ }
+ const oldX=player.x,oldY=player.y;
+ player.vx=(keys.right?3.5:0)-(keys.left?3.5:0);
+ if(player.vx)player.face=player.vx>0?1:-1;
+ player.x=Math.max(0,Math.min(areas[level].length-player.w,player.x+player.vx));
+ if(keys.jump&&!jumpLock)jump();
+ if(!keys.jump)jumpLock=false;
+ player.vy=Math.min(13,player.vy+GRAV);
+ player.y+=player.vy;player.ground=false;
+ // Top and underside collisions make blocks behave like platform-game blocks.
+ platforms.forEach(p=>{
+  if(p.kind==='spring'||p.broken)return;
+  const px=p.x,py=p.y,prevY=p.prevY??p.y;
+  const horizontal=player.x+player.w>px&&player.x<px+p.w;
+  if(!horizontal)return;
+  // Stay attached to an elevator-like moving platform while riding it.
+  if(p.moving&&player.standingOn===p.id&&player.vy>=0){
+   player.y=py-player.h;player.vy=0;player.ground=true;return;
+  }
+  const oldBottom=oldY+player.h,newBottom=player.y+player.h;
+  if(player.vy>=0&&oldBottom<=prevY+5&&newBottom>=py){
+   player.y=py-player.h;player.vy=0;player.ground=true;player.standingOn=p.id;
+   if(p.kind==='spring'){player.vy=-16;player.ground=false;player.standingOn=null;}
+  }else if(player.vy<0&&oldY>=prevY+p.h-3&&player.y<=py+p.h){
+   player.y=py+p.h;player.vy=0;
+   if(p.kind==='question'&&!p.hit){
+    p.hit=true;
+    if(p.reward==='petal'){petals++;showToast('Gizli bloktan doğa yaprağı çıktı! 🌸');}
+    else{coins++;score+=10;showToast('Gizli bloktan altın çıktı! +10 🪙');}
+    updateHud();saveGame(true);
+   }else if(p.kind==='brick'){
+    p.broken=true;coins++;score+=10;showToast('Tuğla blok kırıldı! +10 🪙');
+    for(let i=0;i<7;i++)particles.push({x:px+rand(0,p.w),y:py+rand(0,p.h),vx:rand(-2,2),vy:rand(-3,1),life:24,c:'#d99a70'});
+    updateHud();saveGame(true);
+   }
+  }
+ });
+ // If she walked off a moving platform, stop carrying her on the next frame.
+ if(!player.ground)player.standingOn=null;
+ if(player.y>H+60){
+  hurt();player.x=Math.max(40,player.x-160);player.y=380;player.vy=0;player.standingOn=null;
+  if(state!=='play')return;
+ }
+ if(player.inv>0)player.inv--;
+ if(player.spell>0)player.spell--;
+ nearNpc=null;
+ npcs.forEach(n=>{if(Math.abs(player.x-n.x)<65&&Math.abs(player.y-n.y)<70)nearNpc=n;});
+ if(keys.talk){keys.talk=false;talk();if(state!=='play')return;}
+ if(keys.magic){keys.magic=false;cast();}
+ // Collectible items.
+ items.forEach(it=>{
+  if(!it.taken&&Math.abs(player.x+15-it.x)<25&&Math.abs(player.y+20-it.y)<40){
+   it.taken=true;collected[it.id]=true;
+   if(it.type==='petal'){petals++;score+=10;}else{coins++;score+=5;}
+   updateHud();saveGame(true);
+  }
+ });
+ // Spring pads launch Meryem high into the air when touched from the floor.
+ platforms.filter(p=>p.kind==='spring').forEach(p=>{
+  if(player.ground&&player.x+player.w>p.x&&player.x<p.x+p.w&&player.y+player.h>=p.y-18&&player.y+player.h<=p.y+p.h+24){
+   player.vy=-16;player.ground=false;player.standingOn=null;showToast('Sıçrama yayı! Daha yükseğe!');
+  }
+ });
+ // Ordinary enemies can be defeated safely by landing on their heads.
+ enemies.forEach(e=>{
+  if(e.dead)return;
+  e.x+=e.dir*.8;if(Math.abs(e.x-e.base)>38)e.dir*=-1;
+  const horizontal=player.x+player.w>e.x&&player.x<e.x+e.w;
+  const vertical=player.y+player.h>e.y&&player.y<e.y+e.h;
+  if(!horizontal||!vertical)return;
+  const oldBottom=oldY+player.h,newBottom=player.y+player.h;
+  const stomp=player.vy>0&&oldBottom<=e.y+30&&newBottom>=e.y;
+  if(stomp){
+   e.hp--;player.y=e.y-player.h;player.vy=-8.5;player.ground=false;player.standingOn=null;
+   if(e.hp<=0){e.dead=true;defeated[e.id]=true;score+=25;showToast('Düşmanı ezerek yendin! +25 🪙');saveGame(true);}
+  }else if(player.vy>=0){hurt();}
+ });
+ if(state!=='play')return;
+ // Meryem's nature projectiles.
+ projectiles.forEach(p=>{
+  p.x+=p.vx;p.life--;
+  for(const e of enemies){
+   if(!e.dead&&p.x>=e.x-10&&p.x<=e.x+e.w+10&&p.y>=e.y-12&&p.y<=e.y+e.h+12){
+    e.hp-=2;if(e.hp<=0){e.dead=true;defeated[e.id]=true;score+=25;saveGame(true);}p.life=0;break;
+   }
+  }
+  if(p.life>0&&boss&&p.x>=boss.x-12&&p.x<=boss.x+88&&p.y>=boss.y+12&&p.y<=boss.y+112){damageBoss(2);p.life=0;}
+ });
+ projectiles=projectiles.filter(p=>p.life>0);
+ // The boss appears at the end of every city; NPC conversations are never required.
+ if(player.x>areas[level].length-550&&!boss&&!questFlags['bossDefeated'+level]){
+  questFlags['boss'+level]=true;
+  boss={x:areas[level].length-360,y:350,hp:Math.max(1,bossHealth[level]||areas[level].bossHp),max:areas[level].bossHp,attackTimer:38,windup:0,attackCount:0,touchTimer:0};
+  showToast(areas[level].boss+' saldırıya hazırlanıyor!');saveGame(true);updateHud();
+ }
+ // Active boss attack pattern: telegraph, then aimed or spread magic; final boss also uses ground waves.
+ if(boss){
+  boss.x=areas[level].length-360;
+  boss.touchTimer=Math.max(0,(boss.touchTimer||0)-1);
+  if(boss.windup>0){
+   boss.windup--;
+   if(boss.windup===0){
+    const sx=boss.x+38,sy=boss.y+48,tx=player.x+player.w/2,ty=player.y+player.h/2;
+    const angle=Math.atan2(ty-sy,tx-sx),speed=level===2?4.8:4.2;
+    const spread=level===0?[0]:level===1?[-.22,0,.22]:[-.32,0,.32];
+    if(level===2&&boss.attackCount%2===1){
+     hostileProjectiles.push({kind:'wave',x:boss.x-10,y:452,w:38,h:18,vx:-5.4,vy:0,life:150});
+    }else{
+     spread.forEach(offset=>hostileProjectiles.push({kind:'orb',x:sx,y:sy,w:20,h:20,vx:Math.cos(angle+offset)*speed,vy:Math.sin(angle+offset)*speed,life:150}));
+    }
+    boss.attackCount++;
+    boss.attackTimer=level===0?102:level===1?88:76;
+   }
+  }else if(boss.attackTimer>0){boss.attackTimer--;}
+  else if(Math.abs(player.x-boss.x)<690){boss.windup=34;showToast('Dikkat! '+areas[level].boss+' saldırıyor!');}
+  const bossHorizontal=player.x+player.w>boss.x&&player.x<boss.x+76;
+  const bossVertical=player.y+player.h>boss.y&&player.y<boss.y+100;
+  const bossStomp=bossHorizontal&&player.vy>0&&oldY+player.h<=boss.y+24&&player.y+player.h>=boss.y;
+  if(bossStomp){const bossTop=boss.y+14;damageBoss(2);player.y=bossTop-player.h;player.vy=-9;player.ground=false;player.standingOn=null;}
+  else if(bossHorizontal&&bossVertical&&player.inv<=0&&boss.touchTimer<=0){hurt();boss.touchTimer=80;}
+  if(state!=='play')return;
+ }
+ // Resolve boss shots and waves. A jump is the intended way to avoid ground waves.
+ hostileProjectiles.forEach(p=>{
+  p.x+=p.vx;p.y+=p.vy;p.life--;
+  const hit=player.x+player.w>p.x&&player.x<p.x+p.w&&player.y+player.h>p.y&&player.y<p.y+p.h;
+  if(hit){hurt();p.life=0;}
+ });
+ hostileProjectiles=hostileProjectiles.filter(p=>p.life>0&&p.x>-80&&p.x<areas[level].length+100);
+ if(state!=='play')return;
+ if(player.x>goalX&&!boss&&questFlags['bossDefeated'+level]){if(level<2)nextLevel();else reunion();return;}
+ camera=Math.max(0,Math.min(areas[level].length-W,player.x-330));
+ particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.life--;});
+ particles=particles.filter(p=>p.life>0);
+ if(toastTimer>0)toastTimer--;
+ if(frame%600===0)saveGame(true);
+ updateHud();
+}
+function draw(){
+ drawWorld();
+ if(nearNpc&&state==='play'){text('E: konuş',player.x-camera-8,player.y-18,15,'#fff4b2');}
+ if(toastTimer>0){ctx.fillStyle='#21172bc9';ctx.fillRect(170,75,620,42);text(toast,190,102,16);}
+ if(state==='play'&&boss){ctx.fillStyle='#24182ab8';ctx.fillRect(330,500,300,14);ctx.fillStyle='#ee6798';ctx.fillRect(330,500,300*(boss.hp/boss.max),14);text(areas[level].boss,420,493,13);}
+}
+function loop(t){let dt=Math.min((t-last)/16.67||1,2);last=t;for(let i=0;i<Math.ceil(dt);i++)update();draw();requestAnimationFrame(loop);}
+function bind(id,key){let el=document.getElementById(id);const down=e=>{e.preventDefault();keys[key]=true;if(el.setPointerCapture)el.setPointerCapture(e.pointerId);};const up=e=>{e.preventDefault();keys[key]=false;};el.addEventListener('pointerdown',down);['pointerup','pointercancel','lostpointercapture'].forEach(ev=>el.addEventListener(ev,up));}
+bind('left','left');bind('right','right');bind('jump','jump');bind('magic','magic');bind('talk','talk');
+document.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(['arrowleft','arrowright','arrowup',' ','a','d','w','x','e'].includes(k))e.preventDefault();if(k==='arrowleft'||k==='a')keys.left=true;if(k==='arrowright'||k==='d')keys.right=true;if(k===' '||k==='arrowup'||k==='w')keys.jump=true;if(!e.repeat&&k==='x')keys.magic=true;if(!e.repeat&&k==='e')keys.talk=true;});
+document.addEventListener('keyup',e=>{let k=e.key.toLowerCase();if(k==='arrowleft'||k==='a')keys.left=false;if(k==='arrowright'||k==='d')keys.right=false;if(k===' '||k==='arrowup'||k==='w')keys.jump=false;});
+window.addEventListener('blur',()=>{keys={left:false,right:false,jump:false,magic:false,talk:false};});
+makeLevel();requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
